@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ôn tập lớp 10 PRO</title>
+<style>
+body {font-family: Arial; background: linear-gradient(135deg,#0f172a,#1e3a8a); color: white; text-align: center;}
+.container {max-width: 1000px; margin: auto; padding: 20px;}
+.card {background: #1e293b; padding: 20px; border-radius: 15px; margin: 15px; box-shadow: 0 0 15px #000; text-align:left}
+button {padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer; margin: 5px;}
+.correct {background: green;}
+.wrong {background: red;}
+.hidden {display: none;}
+input, textarea {padding:10px; border-radius:10px; border:none; width:90%; margin:5px;}
+h2,h3 {text-align:center}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🎓 HỆ THỐNG ÔN TẬP LỚP 10</h1>
+
+<div id="login" class="card">
+<h2>🔐 Đăng nhập</h2>
+<input id="name" placeholder="Nhập tên học sinh">
+<br>
+<select id="role">
+<option value="student">Học sinh</option>
+<option value="teacher">Giáo viên</option>
+</select>
+<br>
+<button onclick="login()">Vào học</button>
+</div>
+
+<div id="student" class="hidden">
+<h2 id="welcome"></h2>
+
+<!-- TRẮC NGHIỆM -->
+<div class="card">
+<h3>📝 TRẮC NGHIỆM (80 câu)</h3>
+<div id="mcq"></div>
+</div>
+
+<!-- ĐÚNG SAI -->
+<div class="card">
+<h3>✔️ ĐÚNG / SAI (8 câu)</h3>
+<div id="tf"></div>
+</div>
+
+<!-- TỰ LUẬN -->
+<div class="card">
+<h3>✍️ TỰ LUẬN (12 câu)</h3>
+<div id="essay"></div>
+<button onclick="submitEssay()">Nộp bài</button>
+</div>
+
+<h2 id="result"></h2>
+</div>
+
+<div id="teacher" class="hidden card">
+<h2>📊 Giáo viên thống kê</h2>
+<ul id="list"></ul>
+</div>
+
+</div>
+
+<script>
+let score = 0;
+let students = JSON.parse(localStorage.getItem('students') || '[]');
+let currentName = "";
+
+const subjects = ["Toán","Lý","Hóa","Địa"];
+
+// DỮ LIỆU CÂU HỎI THẬT (rút gọn nhưng chuẩn kiến thức)
+const mcqData = [
+ {q:"Toán: Hàm số y = ax + b có đồ thị là gì?",a:["Đường thẳng","Parabol","Đường tròn"],c:0},
+ {q:"Toán: Nghiệm của x+2=5 là?",a:["3","2","5"],c:0},
+ {q:"Toán: Δ = b²-4ac dùng để làm gì?",a:["Xét nghiệm PT bậc 2","Tính diện tích","Tính đạo hàm"],c:0},
+
+ {q:"Lý: Đơn vị lực là gì?",a:["Newton","Jun","Watt"],c:0},
+ {q:"Lý: Công thức F = ma là định luật nào?",a:["Newton 2","Newton 1","Newton 3"],c:0},
+ {q:"Lý: Vận tốc là đại lượng gì?",a:["Vector","Vô hướng","Không xác định"],c:0},
+
+ {q:"Hóa: Nguyên tử gồm gì?",a:["Proton, neutron, electron","Chỉ electron","Chỉ proton"],c:0},
+ {q:"Hóa: Số hiệu nguyên tử là gì?",a:["Số proton","Số electron","Số neutron"],c:0},
+ {q:"Hóa: Liên kết ion hình thành do?",a:["Cho nhận e","Góp chung e","Không liên kết"],c:0},
+
+ {q:"Địa: Trái Đất quay quanh Mặt Trời bao lâu?",a:["365 ngày","24h","30 ngày"],c:0},
+ {q:"Địa: Lực Coriolis gây ra?",a:["Lệch hướng gió","Mưa","Nắng"],c:0},
+ {q:"Địa: Bản đồ dùng để làm gì?",a:["Xác định vị trí","Tính lực","Tính toán"],c:0}
+];
+
+const tfData = [
+ {q:"Toán: 2+2=4",c:true},
+ {q:"Lý: Lực có đơn vị Newton",c:true},
+ {q:"Hóa: H2O là nước",c:true},
+ {q:"Địa: Trái đất hình cầu",c:true}
+];
+
+const essayData = [
+ "Toán: Giải phương trình x+3=7",
+ "Lý: Phát biểu định luật Newton 1",
+ "Hóa: Viết cấu tạo nguyên tử",
+ "Địa: Trình bày chuyển động của Trái Đất"
+];
+
+function loadQuestions(){
+    let mcqHTML="";
+    let tfHTML="";
+    let essayHTML="";
+
+    // Trắc nghiệm
+    mcqData.forEach((item, i) => {
+        mcqHTML += `<div class="q-block" style="margin-bottom: 20px;"><p><strong>Câu ${i+1}:</strong> ${item.q}</p>`;
+        item.a.forEach((ans, idx) => {
+            mcqHTML += `<button onclick="check(this, ${idx === item.c})">${ans}</button>`;
+        });
+        mcqHTML += `</div>`;
+    });
+
+    // Đúng sai (FIX BUG: gán đúng/sai theo item.c)
+    tfData.forEach((item, i) => {
+        tfHTML += `<div class="q-block" style="margin-bottom: 20px;"><p><strong>Câu ${i+1}:</strong> ${item.q}</p>
+        <button onclick="check(this, ${item.c === true})">Đúng</button>
+        <button onclick="check(this, ${item.c === false})">Sai</button></div>`;
+    });
+
+    // Tự luận
+    essayData.forEach((q, i) => {
+        essayHTML += `<p><strong>Câu ${i+1}:</strong> ${q}</p><textarea rows="3"></textarea>`;
+    });
+
+    document.getElementById("mcq").innerHTML = mcqHTML;
+    document.getElementById("tf").innerHTML = tfHTML;
+    document.getElementById("essay").innerHTML = essayHTML;
+}. ${item.q}</p>`;
+  item.a.forEach((ans,idx)=>{
+    mcqHTML += `<button onclick="check(this,${idx===item.c})">${ans}</button>`;
+  });
+ });
+
+ tfData.forEach((item,i)=>{
+  tfHTML += `<p>${i+1}. ${item.q}</p>
+  <button onclick="check(this,${item.c})">Đúng</button>
+  <button onclick="check(this,${!item.c})">Sai</button>`;
+ });
+
+ essayData.forEach((q,i)=>{
+  essayHTML += `<p>${i+1}. ${q}</p><textarea></textarea>`;
+ });
+
+ document.getElementById("mcq").innerHTML = mcqHTML;
+ document.getElementById("tf").innerHTML = tfHTML;
+ document.getElementById("essay").innerHTML = essayHTML;
+} ${i}: Câu hỏi mẫu?</p>
+    <button onclick="check(this,true)">A</button>
+    <button onclick="check(this,false)">B</button>
+    <button onclick="check(this,false)">C</button>`;
+  }
+
+  // 2 đúng sai
+  for(let i=1;i<=2;i++){
+    tfHTML += `<p>${sub} Đ/S ${i}: Phát biểu mẫu?</p>
+    <button onclick="check(this,true)">Đúng</button>
+    <button onclick="check(this,false)">Sai</button>`;
+  }
+
+  // 3 tự luận
+  for(let i=1;i<=3;i++){
+    essayHTML += `<p>${sub} TL ${i}: Trả lời?</p>
+    <textarea></textarea>`;
+  }
+ });
+
+ document.getElementById("mcq").innerHTML = mcqHTML;
+ document.getElementById("tf").innerHTML = tfHTML;
+ document.getElementById("essay").innerHTML = essayHTML;
+}
+
+function check(btn, correct) {
+    let parent = btn.parentElement;
+    let buttons = parent.getElementsByTagName('button');
+
+    // nếu đã trả lời rồi thì không cho bấm nữa
+    for(let b of buttons) {
+        if(b.classList.contains('correct') || b.classList.contains('wrong')) return;
+    }
+
+    // khóa tất cả nút trong câu
+    for(let b of buttons){
+        b.disabled = true;
+    }
+
+    if(correct) {
+        btn.classList.add('correct');
+        score++;
+    } else {
+        btn.classList.add('wrong');
+    }
+    document.getElementById('result').innerText = "Điểm: " + score;
+} else {
+  btn.classList.add('wrong');
+ }
+ document.getElementById('result').innerText = "Điểm: " + score;
+}
+
+function submitEssay(){
+    students.push({name: currentName, score: score});
+    localStorage.setItem('students', JSON.stringify(students));
+    alert("Chúc mừng " + currentName + "! Bạn đã hoàn thành bài ôn tập.");
+    location.reload(); 
+});
+ alert("Đã nộp bài!");
+}
+
+function showList(){
+    let list = document.getElementById("list");
+    list.innerHTML = students.length === 0 ? "<li>Chưa có dữ liệu học sinh nộp bài.</li>" : "";
+    students.forEach(s => {
+        let li = document.createElement("li");
+        li.style.padding = "10px";
+        li.innerText = `Học sinh: ${s.name} - Điểm trắc nghiệm: ${s.score}`;
+        list.appendChild(li);
+    });
+});
+}
+</script>
+
+</body>
+</html>
